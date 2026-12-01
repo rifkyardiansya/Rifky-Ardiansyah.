@@ -1,7 +1,51 @@
+# ---------------------------- Dependency ----------------------------
 node_modules/
+.pnp
+.pnp.js
+
+# ---------------------------- Build output ----------------------------
 .next/
+out/
+build/
+dist/
+*.tsbuildinfo
+
+# ---------------------------- Database (regenerable via db:seed) ----------------------------
+data/
+*.db
+*.db-wal
+*.db-shm
+
+# ---------------------------- Environment / secrets ----------------------------
 .env
-.env.*
+.env*.local
 !.env.example
-test-results/
+
+# ---------------------------- Test coverage ----------------------------
+coverage/
+
+# ---------------------------- Playwright E2E ----------------------------
 playwright-report/
+blob-report/
+test-results/
+.playwright/
+
+# ---------------------------- Runtime logs ----------------------------
+*.log
+npm-debug.log*
+yarn-error.log*
+dev-server.log
+
+# ---------------------------- Editor / OS ----------------------------
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# ---------------------------- Backup archive ----------------------------
+backup/
+
+# ---------------------------- TypeScript ----------------------------
+next-env.d.ts

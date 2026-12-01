@@ -4,7 +4,7 @@
 > cara menjalankan & mengujinya, bug apa saja yang sudah ditemukan, dan apa
 > rencana selanjutnya.
 >
-> Terakhir diperbarui: **16 Oktober 2026** · Status: **Phase 7 (sederhana) selesai** ✅
+> Terakhir diperbarui: **1 Desember 2026** · Status: **Phase 7 selesai + struktur proyek disatukan ke folder `aplikasi`** ✅
 
 ---
 
@@ -55,14 +55,14 @@ Halaman `/`, `/customer`, `/kitchen`, `/booking`, `/login`, `/pay/[token]` **pub
 | `npm run build` / `npm start` | Build & jalankan versi produksi |
 | `npm run typecheck` | Cek tipe TypeScript (strict) |
 | `npm run lint` | ESLint (`next/core-web-vitals`) |
-| `npm run test` | 67 unit/integration test (vitest) |
+| `npm run test` | 70 unit/integration test (vitest) |
 | `npm run worker` | Worker antrean job + penjadwal (butuh `REDIS_URL`) |
 | `npm run redis:fake` | Redis palsu in-process — mencoba jalur Redis tanpa Docker |
 | `npm run demo:dead-letter` | Job demo yang pasti gagal untuk memperagakan dead-letter queue |
 | `npm run smoke` | 47 smoke test API end-to-end (butuh dev server) |
 | `npm run smoke:phase2` | 42 smoke test payment/notifikasi/PDF/SSE |
 | `npm run smoke:phase5` | 27 smoke test laporan terjadwal & audit log |
-| `npm run test:e2e` | 41 E2E test Playwright (build + `next start` otomatis, DB terpisah) |
+| `npm run test:e2e` | 43 E2E test Playwright (build + `next start` otomatis, DB terpisah) |
 | `npm run db:seed` | Isi data awal |
 | `npm run db:status` | Ringkasan isi database + cek keseimbangan jurnal |
 | `npm run db:reset` | Kosongkan & buat ulang database |
@@ -133,7 +133,7 @@ Halaman `/`, `/customer`, `/kitchen`, `/booking`, `/login`, `/pay/[token]` **pub
 - [x] **Notifikasi `daily_report`** otomatis ke manager setelah laporan dibuat
 - [x] **Audit log** `/api/v1/audit-logs` — LOGIN, CRON_DAILY_REPORT, dkk. + filter per aksi & statistik; hanya admin
 - [x] **Panel laporan terjadwal** di `/reports` (`src/components/ScheduledReportPanel.tsx`)
-- [x] **E2E test Playwright** 41 test lintas 5 modul (`tests/e2e/`) — server produksi dijalankan otomatis, DB terpisah (`data/e2e-restoran.db`)
+- [x] **E2E test Playwright** 43 test lintas 5 modul (`tests/e2e/`) — server produksi dijalankan otomatis, DB terpisah (`data/e2e-restoran.db`)
 - [x] **Health check** `/api/health` diperluas (jurnal, subscriber SSE, memori, uptime)
 
 ### Phase 6 — Redis, Antrean Job & Worker Terjadwal ✅
@@ -145,7 +145,7 @@ Halaman `/`, `/customer`, `/kitchen`, `/booking`, `/login`, `/pay/[token]` **pub
 - [x] **Proses worker** (`npm run worker`, `scripts/worker.ts`) + service `worker` di docker-compose; heartbeat ber-TTL sehingga endpoint cron tahu apakah ada worker hidup
 - [x] **Endpoint cron memakai antrean** — membalas `202` bila job diantrekan ke worker, `200` dengan hasil lengkap bila dieksekusi inline
 - [x] **Health check** `/api/health` melaporkan status Redis & antrean (tetap `healthy` bila Redis mati, karena aplikasi degrade dengan aman)
-- [x] **Test Phase 6** 33 test — klien RESP, rate limiter (in-memory ≡ Redis), antrean, worker, penjadwal, dan integrasi schedule→job→laporan harian; memakai **fake Redis in-process** (`tests/helpers/fake-redis.ts`) sehingga tidak perlu Redis di CI
+- [x] **Test Phase 6** 36 test — klien RESP, rate limiter (in-memory ≡ Redis), antrean, worker, penjadwal, dan integrasi schedule→job→laporan harian; memakai **fake Redis in-process** (`tests/helpers/fake-redis.ts`) sehingga tidak perlu Redis di CI
 - [x] **`npm run redis:fake`** (`scripts/dev-fake-redis.ts`) — menjalankan server RESP di port tetap agar jalur Redis bisa dicoba tanpa memasang Redis/Docker
 - [x] **CI** menjalankan smoke test dengan `REDIS_URL` aktif agar rate limiter Redis ikut terverifikasi di jalur produksi
 
@@ -318,7 +318,7 @@ Prototype/
 │   ├── phase2.test.ts           ← 17 test (Phase 2)
 │   ├── phase6.test.ts           ← 36 test (Redis + antrean job + dead-letter)
 │   ├── helpers/fake-redis.ts    ← server RESP in-process untuk uji Phase 6
-│   └── e2e/                     ← 41 test Playwright (auth, customer, POS, booking, stok, laporan)
+│   └── e2e/                     ← 43 test Playwright (auth, customer, POS, booking, stok, laporan)
 ├── data/restoran.db             ← database (di-gitignore, dibuat otomatis saat boot)
 ├── Dockerfile, docker-compose.yml, docker-compose.prod.yml, docker/nginx.conf
 ├── playwright.config.ts, vitest.config.ts, .eslintrc.json
@@ -343,17 +343,16 @@ Prototype/
 
 ## 8. Catatan Backup
 
-Karena **git belum terpasang** di komputer ini, backup dilakukan dengan cara:
-1. Arsip ZIP seluruh source (tanpa `node_modules`, `.next`, `data`) → folder `backup/`
-2. Database dapat dipulihkan dengan `npm run db:seed` (data demo)
-3. `.gitignore` sudah disiapkan agar siap di-`git init` nanti
+Backup dilakukan dengan dua lapis:
+1. **Git** — repositori berada di folder `aplikasi/` (riwayat dimulai dari commit awal
+   yang dipindahkan dari folder `Prototype`).
+2. **Arsip ZIP** seluruh source (tanpa `node_modules`, `.next`, `data`) → folder `backup/`.
 
-### Cara memakai git nanti (jika sudah terpasang)
+Database dapat dipulihkan kapan saja dengan `npm run db:seed` (data demo).
+
+### Menghubungkan ke remote
 
 ```bash
-git init
-git add .
-git commit -m "feat: 5 modul restoran + payment gateway + notifikasi (Phase 1-2)"
 git remote add origin <url-repository>
 git push -u origin main
 ```

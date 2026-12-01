@@ -1,0 +1,153 @@
+# =====================================================================
+#  Restoran Nusantara — Stack pengembangan (single command)
+#
+#  Perintah:
+#    docker compose up --build          # jalankan semua service
+#    docker compose logs -f app         # lihat log aplikasi
+#    docker compose down -v             # hentikan + hapus volume
+# =====================================================================
+
+services:
+  # ---------------------------------------------------------------
+  # Aplikasi utama (Next.js)
+  # ---------------------------------------------------------------
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: resto-app
+    restart: unless-stopped
+    ports:
+      - '3000:3000'
+    environment:
+      NODE_ENV: production
+      APP_VERSION: '1.0.0-dev'
+      DATABASE_FILE: /app/data/restoran.db
+      # Nilai development — WAJIB diganti di produksi (lihat .env.example)
+      JWT_SECRET: ${JWT_SECRET:-ubah-secret-ini-di-produksi-minimal-32-karakter}
+      PAYMENT_GATEWAY_SECRET: ${PAYMENT_GATEWAY_SECRET:-midtrans-sandbox-secret-restoran-nusantara}
+      CRON_SECRET: ${CRON_SECRET:-dev-cron-secret}
+      # Phase 6 — Redis powering rate limiter + job queue terpusat.
+      # Kosongkan REDIS_URL untuk kembali ke mode in-memory.
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+    volumes:
+      - app-data:/app/data
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'curl', '-fsS', 'http://127.0.0.1:3000/api/health']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 25s
+    networks:
+      - resto-net
+
+  # ---------------------------------------------------------------
+  # Worker — memproses antrean job & job terjadwal (Phase 6)
+  #
+  # Menggantikan cron eksternal: laporan penjualan harian dijalankan
+  # sendiri setiap pukul 23:00 WIB, notifikasi outbox dicoba ulang
+  # tiap 5 menit. Jalankan beberapa replika bila beban bertambah.
+  # ---------------------------------------------------------------
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: resto-worker
+    restart: unless-stopped
+    command: ['npm', 'run', 'worker']
+    environment:
+      NODE_ENV: production
+      APP_VERSION: '1.0.0-dev'
+      DATABASE_FILE: /app/data/restoran.db
+      JWT_SECRET: ${JWT_SECRET:-ubah-secret-ini-di-produksi-minimal-32-karakter}
+      CRON_SECRET: ${CRON_SECRET:-dev-cron-secret}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+    volumes:
+      - app-data:/app/data
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - resto-net
+
+  # ---------------------------------------------------------------
+  # PostgreSQL 16 — sesuai target arsitektur blueprint.
+  # Saat ini aplikasi masih memakai SQLite; database ini disiapkan
+  # untuk tahap migrasi ke PostgreSQL (lihat docs/PROGRESS.md Phase 5).
+  # ---------------------------------------------------------------
+  postgres:
+    image: postgres:16-alpine
+    container_name: resto-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-resto}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-resto_secret_2026}
+      POSTGRES_DB: ${POSTGRES_DB:-restoran}
+    ports:
+      - '5432:5432'
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-resto} -d ${POSTGRES_DB:-restoran}']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - resto-net
+
+  # ---------------------------------------------------------------
+  # Redis 7 — cache, session, dan rate limiter terpusat
+  # ---------------------------------------------------------------
+  redis:
+    image: redis:7-alpine
+    container_name: resto-redis
+    restart: unless-stopped
+    command: ['redis-server', '--appendonly', 'yes', '--maxmemory', '256mb', '--maxmemory-policy', 'allkeys-lru']
+    ports:
+      - '6379:6379'
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - resto-net
+
+  # ---------------------------------------------------------------
+  # MinIO — object storage (gambar menu, struk PDF, QR code)
+  # ---------------------------------------------------------------
+  minio:
+    image: minio/minio:latest
+    container_name: resto-minio
+    restart: unless-stopped
+    command: ['server', '/data', '--console-address', ':9001']
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-restominio}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-restominio2026}
+    ports:
+      - '9000:9000'
+      - '9001:9001'
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ['CMD', 'mc', 'ready', 'local']
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - resto-net
+
+volumes:
+  app-data:
+  pg-data:
+  redis-data:
+  minio-data:
+
+networks:
+  resto-net:
+    driver: bridge
