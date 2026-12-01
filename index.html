@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Restoran Nusantara — Sistem Informasi Restoran Terintegrasi</title>
+  <meta name="description" content="Prototype aplikasi web restoran: pemesanan scan barcode, POS, kitchen display, reservasi, stok, dan laporan keuangan dengan jurnal double-entry." />
+  <meta property="og:title" content="Restoran Nusantara — Sistem Informasi Restoran Terintegrasi" />
+  <meta property="og:description" content="Prototype aplikasi web restoran dengan 5 modul terintegrasi. Next.js 14, TypeScript, SQLite." />
+  <meta property="og:type" content="website" />
+  <style>
+    :root {
+      --bg: #0a1020;
+      --bg-soft: #101a30;
+      --card: #121d35;
+      --card-2: #16233f;
+      --line: #24344f;
+      --text: #e8eefb;
+      --muted: #96a6c2;
+      --accent: #f5a524;
+      --accent-2: #ffcf70;
+      --green: #3ddc97;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: var(--accent-2); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .wrap { width: 100%; max-width: 1100px; margin: 0 auto; padding: 0 20px; }
+
+    header.nav {
+      position: sticky; top: 0; z-index: 10;
+      backdrop-filter: blur(10px);
+      background: rgba(10, 16, 32, .82);
+      border-bottom: 1px solid var(--line);
+    }
+    .nav-inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 20px; max-width: 1100px; margin: 0 auto; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: .2px; }
+    .brand .dot { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 9px; background: linear-gradient(135deg, var(--accent), #e07b39); color: #1a1204; font-size: 16px; }
+    .nav-links { display: flex; gap: 18px; font-size: 14px; }
+    .nav-links a { color: var(--muted); }
+    .nav-links a:hover { color: var(--text); text-decoration: none; }
+    @media (max-width: 640px) { .nav-links { display: none; } }
+
+    .hero { position: relative; overflow: hidden; padding: 80px 0 56px; }
+    .hero::before {
+      content: ""; position: absolute; inset: -180px -120px auto -120px; height: 520px;
+      background: radial-gradient(600px 300px at 20% 10%, rgba(245,165,36,.20), transparent 65%),
+                  radial-gradient(500px 280px at 85% 0%, rgba(61,220,151,.14), transparent 60%);
+      pointer-events: none;
+    }
+    .badge { display: inline-block; padding: 5px 12px; border-radius: 999px; font-size: 12px; letter-spacing: .6px; text-transform: uppercase; color: var(--accent-2); background: rgba(245,165,36,.10); border: 1px solid rgba(245,165,36,.35); }
+    h1 { font-size: clamp(32px, 5vw, 54px); line-height: 1.12; margin: 18px 0 12px; letter-spacing: -.5px; }
+    h1 .grad { background: linear-gradient(100deg, var(--accent), var(--accent-2) 60%, var(--green)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .lead { color: var(--muted); max-width: 720px; font-size: 17px; }
+    .cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+    .btn { display: inline-flex; align-items: center; gap: 8px; padding: 11px 18px; border-radius: 10px; font-weight: 600; font-size: 14px; border: 1px solid transparent; transition: transform .12s ease, background .12s ease; }
+    .btn:hover { transform: translateY(-1px); text-decoration: none; }
+    .btn-primary { background: linear-gradient(135deg, var(--accent), #e88a2a); color: #1b1204; }
+    .btn-ghost { background: rgba(255,255,255,.04); color: var(--text); border-color: var(--line); }
+    .btn-ghost:hover { background: rgba(255,255,255,.08); }
+
+    section { padding: 46px 0; }
+    h2 { font-size: 24px; margin: 0 0 6px; letter-spacing: -.3px; }
+    .section-note { color: var(--muted); font-size: 14px; margin: 0 0 24px; }
+
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    @media (max-width: 760px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+    .stat { background: linear-gradient(180deg, var(--card), var(--bg-soft)); border: 1px solid var(--line); border-radius: 14px; padding: 18px 16px; }
+    .stat .num { font-size: 30px; font-weight: 800; color: var(--accent-2); line-height: 1.1; }
+    .stat .label { color: var(--muted); font-size: 13px; margin-top: 4px; }
+
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+    .card h3 { margin: 0 0 4px; font-size: 16px; }
+    .card .route { display: inline-block; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; color: var(--accent-2); background: rgba(245,165,36,.10); border: 1px solid rgba(245,165,36,.25); border-radius: 6px; padding: 1px 7px; margin-bottom: 10px; }
+    .card p { margin: 0; color: var(--muted); font-size: 14px; }
+
+    .chips { display: flex; flex-wrap: wrap; gap: 9px; }
+    .chip { font-size: 13px; color: var(--text); background: var(--card-2); border: 1px solid var(--line); border-radius: 999px; padding: 6px 13px; }
+
+    .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+    @media (max-width: 820px) { .cols { grid-template-columns: 1fr; } }
+
+    pre { background: #08111f; border: 1px solid var(--line); border-radius: 12px; padding: 16px; overflow-x: auto; font-size: 13px; line-height: 1.7; margin: 0; }
+    code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+    .hint { color: var(--muted); font-size: 13px; margin-top: 10px; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; }
+    th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+    th { background: var(--card-2); color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .5px; }
+    tr:last-child td { border-bottom: none; }
+    td code { color: var(--accent-2); }
+
+    .status { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+    .status div { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; font-size: 14px; display: flex; justify-content: space-between; gap: 10px; }
+    .status .ok { color: var(--green); font-weight: 700; }
+
+    footer { border-top: 1px solid var(--line); padding: 28px 0 44px; color: var(--muted); font-size: 13px; margin-top: 20px; }
+    footer .links { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 10px; }
+  </style>
+</head>
+<body>
+  <header class="nav">
+    <div class="nav-inner">
+      <div class="brand"><span class="dot">🍽</span> Restoran Nusantara</div>
+      <nav class="nav-links">
+        <a href="#modul">Modul</a>
+        <a href="#teknologi">Teknologi</a>
+        <a href="#jalan">Menjalankan</a>
+        <a href="#status">Status</a>
+        <a href="https://github.com/rifkyardiansya/Rifky-Ardiansyah.">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="wrap hero">
+      <span class="badge">Prototype · Tugas Pemrograman Web Semester 3</span>
+      <h1>Sistem Informasi<br /><span class="grad">Restoran Nusantara</span></h1>
+      <p class="lead">
+        Pelanggan memindai barcode meja, memesan, dan membayar; pesanan langsung masuk ke dapur,
+        sementara kasir, reservasi, stok bahan baku, dan laporan keuangan saling terhubung
+        dalam satu sistem dengan jurnal double-entry yang selalu seimbang.
+      </p>
+      <div class="cta">
+        <a class="btn btn-primary" href="https://github.com/rifkyardiansya/Rifky-Ardiansyah.">Lihat Source Code →</a>
+        <a class="btn btn-ghost" href="https://github.com/rifkyardiansya/Rifky-Ardiansyah./blob/main/docs/DOKUMENTASI-LENGKAP.md">Dokumentasi Lengkap</a>
+        <a class="btn btn-ghost" href="https://github.com/rifkyardiansya/Rifky-Ardiansyah./blob/main/docs/PROGRESS.md">Progress</a>
+      </div>
+    </div>
+
+    <div class="wrap">
+      <div class="stats">
+        <div class="stat"><div class="num">10</div><div class="label">Modul & halaman</div></div>
+        <div class="stat"><div class="num">70</div><div class="label">Unit / integration test</div></div>
+        <div class="stat"><div class="num">116</div><div class="label">Smoke check API</div></div>
+        <div class="stat"><div class="num">43</div><div class="label">E2E test Playwright</div></div>
+      </div>
+    </div>
+
+    <section id="modul" class="wrap">
+      <h2>Modul</h2>
+      <p class="section-note">Sepuluh modul yang saling terintegrasi dalam satu basis data dan satu jurnal akuntansi.</p>
+      <div class="grid">
+        <article class="card"><h3>Customer Portal</h3><span class="route">/customer</span><p>Scan barcode meja, katalog menu, keranjang, checkout, struk digital, dan tracking pesanan.</p></article>
+        <article class="card"><h3>POS / Kasir</h3><span class="route">/pos</span><p>Shift kasir, transaksi, void, Z-Report, serta struk 80mm dan PDF.</p></article>
+        <article class="card"><h3>Kitchen Display</h3><span class="route">/kitchen</span><p>Tiga kolom status (masuk → masak → siap), timer, update realtime via SSE.</p></article>
+        <article class="card"><h3>Reservasi</h3><span class="route">/booking</span><p>Ketersediaan slot, denah meja, deposit 25%, QR e-ticket, check-in, dan refund.</p></article>
+        <article class="card"><h3>Stok &amp; Bahan Baku</h3><span class="route">/inventory</span><p>Alert stok menipis/kedaluwarsa, PO, GRN moving average, stock opname, resep HPP.</p></article>
+        <article class="card"><h3>Laporan Keuangan</h3><span class="route">/reports</span><p>P&amp;L, Neraca, Arus Kas, penjualan, Buku Besar, PPN, dan ekspor CSV.</p></article>
+        <article class="card"><h3>Payment Gateway</h3><span class="route">/pay/[token]</span><p>QRIS, debit, kredit, VA, tunai; webhook HMAC-SHA512 dengan idempotensi.</p></article>
+        <article class="card"><h3>Notifikasi</h3><span class="route">/notifications</span><p>Outbox email/SMS/WhatsApp dan monitor transaksi gateway.</p></article>
+        <article class="card"><h3>Admin</h3><span class="route">/admin</span><p>RBAC, audit log, panel antrean job, worker, dan dead-letter queue.</p></article>
+        <article class="card"><h3>PWA &amp; Offline</h3><span class="route">/offline</span><p>Install ke home screen, keranjang IndexedDB, antrean pesanan offline, push notification.</p></article>
+      </div>
+    </section>
+
+    <section id="teknologi" class="wrap">
+      <h2>Teknologi</h2>
+      <p class="section-note">Dibangun agar bisa langsung didemokan di laptop — tanpa Docker dan tanpa layanan eksternal.</p>
+      <div class="chips">
+        <span class="chip">Next.js 14 (App Router)</span>
+        <span class="chip">TypeScript strict</span>
+        <span class="chip">Tailwind CSS</span>
+        <span class="chip">SQLite (better-sqlite3)</span>
+        <span class="chip">JWT + scrypt</span>
+        <span class="chip">Server-Sent Events</span>
+        <span class="chip">Redis opsional</span>
+        <span class="chip">Vitest</span>
+        <span class="chip">Playwright</span>
+        <span class="chip">Docker</span>
+        <span class="chip">GitHub Actions</span>
+      </div>
+    </section>
+
+    <section id="jalan" class="wrap">
+      <h2>Menjalankan</h2>
+      <p class="section-note">Tiga perintah, lalu buka <code>http://localhost:3000</code>. Database ter-seed otomatis saat pertama diakses.</p>
+      <div class="cols">
+        <div>
+          <pre><code>npm install
+npm run db:seed
+npm run dev</code></pre>
+          <p class="hint">Windows / PowerShell: gunakan <code>npm.cmd</code> karena PowerShell memblokir <code>npm.ps1</code>. Disarankan Node 20 LTS.</p>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Username</th><th>Password</th><th>Role</th></tr></thead>
+            <tbody>
+              <tr><td><code>admin</code></td><td><code>admin123</code></td><td>Administrator</td></tr>
+              <tr><td><code>manager</code></td><td><code>manager123</code></td><td>Manager</td></tr>
+              <tr><td><code>kasir</code></td><td><code>kasir123</code></td><td>Kasir</td></tr>
+              <tr><td><code>customer</code></td><td><code>customer123</code></td><td>Customer</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="status" class="wrap">
+      <h2>Status verifikasi</h2>
+      <p class="section-note">Diuji pada struktur proyek final (1 Desember 2026).</p>
+      <div class="status">
+        <div><span>TypeScript</span><span class="ok">0 error</span></div>
+        <div><span>ESLint</span><span class="ok">0 warning</span></div>
+        <div><span>Unit test</span><span class="ok">70/70</span></div>
+        <div><span>Production build</span><span class="ok">Sukses</span></div>
+        <div><span>Smoke test</span><span class="ok">116/116</span></div>
+        <div><span>E2E Playwright</span><span class="ok">43/43</span></div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <div class="links">
+        <a href="https://github.com/rifkyardiansya/Rifky-Ardiansyah.">Repository</a>
+        <a href="https://github.com/rifkyardiansya/Rifky-Ardiansyah./blob/main/README.md">README</a>
+        <a href="https://github.com/rifkyardiansya/Rifky-Ardiansyah./blob/main/docs/DOKUMENTASI-LENGKAP.md">Dokumentasi</a>
+        <a href="https://github.com/rifkyardiansya/Rifky-Ardiansyah./blob/main/docs/PROGRESS.md">Progress</a>
+        <a href="https://github.com/rifkyardiansya/Rifky-Ardiansyah./blob/main/blueprint-aplikasi-restoran.md">Blueprint</a>
+      </div>
+      <div>Prototype coursework Semester 3 — Pemrograman Web · Restoran Nusantara</div>
+    </div>
+  </footer>
+</body>
+</html>
